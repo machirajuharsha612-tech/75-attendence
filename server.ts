@@ -64,7 +64,7 @@ async function startServer() {
 
       const ai = getAiClient();
       const interaction = await ai.interactions.create({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         store: false,
         system_instruction:
           'You are an academic timetable extraction engine specialized in Indian engineering and college timetables (VIT, NIT, IIT, SRM, Anna University, VTU, Mumbai/Pune/Delhi University formats). Extract every class period from Monday through Saturday accurately. Convert days to 3-letter format ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat"). Normalize timeSlot like "09:00 - 10:00" (24h or clear range) and provide startMinutes as minutes from midnight (e.g., 540 for 09:00, 810 for 13:30). Classify each slot as "Lecture", "Lab", or "Leisure" (use "Leisure" for Free, Library, Sports, Mentoring, Club, Break/Lunch if listed as free period, or Blank slots). If a lab spans 2 hours, output either one combined slot or clear consecutive slots.',

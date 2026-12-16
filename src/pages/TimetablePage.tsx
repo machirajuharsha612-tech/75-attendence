@@ -311,7 +311,7 @@ export function TimetablePage() {
             <div className="space-y-0.5">
               <p className="text-sm font-semibold">
                 {scanning
-                  ? 'Scanning timetable with Gemini 2.5 Flash...'
+                  ? 'Scanning timetable with Gemini 3.5 Flash Lite...'
                   : 'Upload college timetable screenshot (PNG, JPG, WebP)'}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
