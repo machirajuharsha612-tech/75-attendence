@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
   Check,
@@ -39,6 +39,9 @@ export function BunkPlannerPage() {
   const [simulatedBunkIds, setSimulatedBunkIds] = useState<Set<string>>(
     new Set()
   );
+  const [lossPerBunk, setLossPerBunk] = useState<number>(0.75);
+  const [simFeedback, setSimFeedback] = useState<string | null>(null);
+  const simulatorSectionRef = useRef<HTMLElement | null>(null);
 
   const handlePriorityChange = async (
     subject: Subject,
@@ -63,6 +66,7 @@ export function BunkPlannerPage() {
   );
 
   const toggleSimulatedSlot = (slotId: string) => {
+    setSimFeedback(null);
     setSimulatedBunkIds((prev) => {
       const next = new Set(prev);
       if (next.has(slotId)) {
@@ -75,13 +79,38 @@ export function BunkPlannerPage() {
   };
 
   const applyRecommendedPlan = () => {
-    setSimulatedBunkIds(
-      new Set(bunkPlan.recommendations.map((r) => r.slot.id))
+    if (timetable.length === 0) {
+      setSimFeedback(
+        'No weekly timetable found yet. Scan or add classes on the AI Timetable page first.'
+      );
+      return;
+    }
+
+    if (bunkPlan.recommendations.length === 0) {
+      setSimFeedback(
+        `No safe bunks can be recommended right now without dropping below ${targetAttendance}% (or subjects are marked Must Attend / blocked by skip-warnings). You can still click classes manually in the simulator below.`
+      );
+      simulatorSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+      return;
+    }
+
+    const ids = bunkPlan.recommendations.map((r) => r.slot.id);
+    setSimulatedBunkIds(new Set(ids));
+    setSimFeedback(
+      `Applied ${ids.length} recommended ${ids.length === 1 ? 'bunk' : 'bunks'} to the What-If Simulator below.`
     );
+    simulatorSectionRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
   };
 
   const resetSimulator = () => {
     setSimulatedBunkIds(new Set());
+    setSimFeedback(null);
   };
 
   // End-of-week projection per subject
@@ -122,6 +151,10 @@ export function BunkPlannerPage() {
         subject.attended + (entry.weeklyTotal - entry.weeklyBunked);
       const simTotal = subject.total + entry.weeklyTotal;
       const simPct = simTotal > 0 ? (simAttended / simTotal) * 100 : 100;
+      const weeklyLossPct = entry.weeklyBunked * lossPerBunk;
+      const monthlyBunked = entry.weeklyBunked * 4;
+      const monthlyLossPct = monthlyBunked * lossPerBunk;
+      const monthlyEstPct = Math.max(0, 100 - monthlyLossPct);
 
       return {
         subject,
@@ -130,10 +163,47 @@ export function BunkPlannerPage() {
         simTotal,
         simPct,
         weeklyBunked: entry.weeklyBunked,
-        dropsBelowTarget: simPct < targetAttendance,
+        weeklyLossPct,
+        monthlyBunked,
+        monthlyLossPct,
+        monthlyEstPct,
+        dropsBelowTarget: simPct < targetAttendance || monthlyEstPct < targetAttendance,
       };
     });
-  }, [subjects, timetable, simulatedBunkIds, targetAttendance]);
+  }, [subjects, timetable, simulatedBunkIds, targetAttendance, lossPerBunk]);
+
+  const monthlyStats = useMemo(() => {
+    const safeLoss = Number.isFinite(lossPerBunk) && lossPerBunk > 0 ? lossPerBunk : 0.75;
+    const weeklyRecBunks = bunkPlan.recommendations.length;
+    const weeklyRecLoss = weeklyRecBunks * safeLoss;
+    const monthlyRecBunks = weeklyRecBunks * 4;
+    const monthlyRecLoss = monthlyRecBunks * safeLoss;
+    const monthlyRecAttendance = Math.max(0, 100 - monthlyRecLoss);
+    const maxMonthlyBunksAllowed = Math.floor(
+      Math.max(0, 100 - targetAttendance) / safeLoss
+    );
+
+    const simWeeklyBunks = simulatedBunkIds.size;
+    const simWeeklyLoss = simWeeklyBunks * safeLoss;
+    const simMonthlyBunks = simWeeklyBunks * 4;
+    const simMonthlyLoss = simMonthlyBunks * safeLoss;
+    const simMonthlyAttendance = Math.max(0, 100 - simMonthlyLoss);
+
+    return {
+      safeLoss,
+      weeklyRecBunks,
+      weeklyRecLoss,
+      monthlyRecBunks,
+      monthlyRecLoss,
+      monthlyRecAttendance,
+      maxMonthlyBunksAllowed,
+      simWeeklyBunks,
+      simWeeklyLoss,
+      simMonthlyBunks,
+      simMonthlyLoss,
+      simMonthlyAttendance,
+    };
+  }, [lossPerBunk, bunkPlan.recommendations.length, simulatedBunkIds.size, targetAttendance]);
 
   const slotsByDay = useMemo(() => {
     const map = new Map<string, typeof timetable>();
@@ -150,25 +220,132 @@ export function BunkPlannerPage() {
   return (
     <div className="space-y-8">
       {/* Header */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight font-display">
-            Smart Bunk Optimizer & Priority Engine
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Tag subject priorities and let the optimizer maximize continuous
-            free blocks without dropping below {targetAttendance}%.
-          </p>
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold tracking-tight font-display">
+              Smart Bunk Optimizer & Priority Engine
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Tag subject priorities and let the optimizer maximize continuous
+              free blocks without dropping below {targetAttendance}%.
+            </p>
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={applyRecommendedPlan}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 rounded-lg transition-colors whitespace-nowrap"
+            >
+              <Sparkles className="w-4 h-4" />
+              Simulate Recommended Plan
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={applyRecommendedPlan}
-            disabled={bunkPlan.recommendations.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap"
-          >
-            <Sparkles className="w-4 h-4" />
-            Simulate Recommended Plan
-          </button>
+
+        {simFeedback && (
+          <div className="px-3.5 py-2.5 text-xs font-medium bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-900 rounded-lg">
+            {simFeedback}
+          </div>
+        )}
+      </section>
+
+      {/* Monthly Attendance & 0.75% Per-Bunk Loss Calculator */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold font-display">
+              Monthly Attendance & Bunk Loss Tracker
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Calculates exact monthly attendance loss across all suggested or
+              simulated bunks (4-week monthly cycle).
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <label
+              htmlFor="loss-per-bunk-input"
+              className="text-xs font-medium text-slate-600 dark:text-slate-300 whitespace-nowrap"
+            >
+              Loss per bunk (%)
+            </label>
+            <input
+              id="loss-per-bunk-input"
+              type="number"
+              min={0.1}
+              max={10}
+              step={0.05}
+              value={lossPerBunk}
+              onChange={(e) => {
+                const val = parseFloat(e.target.value);
+                setLossPerBunk(Number.isNaN(val) ? 0.75 : Math.max(0.05, Math.min(25, val)));
+              }}
+              className="w-20 px-2.5 py-1.5 text-sm font-mono tabular-nums text-right rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Monthly Safe Bunk Cap
+            </p>
+            <p className="text-2xl font-bold font-mono tabular-nums">
+              {monthlyStats.maxMonthlyBunksAllowed} classes
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              Max before dropping below {targetAttendance}%
+            </p>
+          </div>
+
+          <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Suggested Plan Loss (Week)
+            </p>
+            <p className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+              -{monthlyStats.weeklyRecLoss.toFixed(2)}%
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {monthlyStats.weeklyRecBunks} bunks × {monthlyStats.safeLoss.toFixed(2)}%
+            </p>
+          </div>
+
+          <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Monthly Pace (Suggested × 4 wks)
+            </p>
+            <p
+              className={`text-2xl font-bold font-mono tabular-nums ${
+                monthlyStats.monthlyRecAttendance >= targetAttendance
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {monthlyStats.monthlyRecAttendance.toFixed(2)}%
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {monthlyStats.monthlyRecBunks} bunks/mo · -{monthlyStats.monthlyRecLoss.toFixed(2)}% lost
+            </p>
+          </div>
+
+          <div className="p-4 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Active Simulator Loss
+            </p>
+            <p
+              className={`text-2xl font-bold font-mono tabular-nums ${
+                monthlyStats.simMonthlyAttendance >= targetAttendance
+                  ? 'text-indigo-600 dark:text-indigo-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              -{monthlyStats.simWeeklyLoss.toFixed(2)}%
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+              {monthlyStats.simWeeklyBunks} selected · Monthly est: {monthlyStats.simMonthlyAttendance.toFixed(2)}%
+            </p>
+          </div>
         </div>
       </section>
 
@@ -249,7 +426,7 @@ export function BunkPlannerPage() {
       {/* Recommended Bunk Plan */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-semibold font-display">
                 Recommended Bunk Plan for This Week
@@ -259,13 +436,25 @@ export function BunkPlannerPage() {
                 creating continuous breaks and early exits.
               </p>
             </div>
-            <div className="text-right shrink-0">
-              <p className="text-2xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
-                +{bunkPlan.totalFreeHoursGained} hrs
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Free time gained
-              </p>
+            <div className="flex items-center gap-4 shrink-0">
+              {bunkPlan.recommendations.length > 0 && (
+                <button
+                  type="button"
+                  onClick={applyRecommendedPlan}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-lg transition-colors whitespace-nowrap"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Apply to Simulator
+                </button>
+              )}
+              <div className="text-right">
+                <p className="text-2xl font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
+                  +{bunkPlan.totalFreeHoursGained} hrs
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                  -{monthlyStats.weeklyRecLoss.toFixed(2)}% weekly loss
+                </p>
+              </div>
             </div>
           </div>
 
@@ -288,7 +477,7 @@ export function BunkPlannerPage() {
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 text-sm font-semibold">
-                      <span className="font-mono text-xs text-blue-600 dark:text-blue-400">
+                      <span className="font-mono text-xs text-indigo-600 dark:text-indigo-400">
                         {rec.slot.day} · {rec.slot.timeSlot}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -305,7 +494,8 @@ export function BunkPlannerPage() {
                         {rec.benefitTag}
                       </p>
                       <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                        After bunk: {rec.projectedPercentage.toFixed(1)}%
+                        -{monthlyStats.safeLoss.toFixed(2)}% loss · After bunk:{' '}
+                        {rec.projectedPercentage.toFixed(1)}%
                       </p>
                     </div>
                   </div>
@@ -354,7 +544,10 @@ export function BunkPlannerPage() {
       </section>
 
       {/* Interactive What-If Simulator */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
+      <section
+        ref={simulatorSectionRef}
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6 scroll-mt-20"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold font-display">
@@ -423,7 +616,7 @@ export function BunkPlannerPage() {
                           isBunked
                             ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
                             : isRecommended
-                            ? 'bg-blue-50/60 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800 hover:border-blue-400'
+                            ? 'bg-indigo-50/60 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800 hover:border-indigo-400'
                             : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-400'
                         }`}
                       >
@@ -443,7 +636,7 @@ export function BunkPlannerPage() {
           })}
         </div>
 
-        {/* End-of-Week Impact Table */}
+        {/* End-of-Week & Monthly Impact Table */}
         {subjects.length > 0 && (
           <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
             <table className="w-full text-left text-xs">
@@ -454,7 +647,13 @@ export function BunkPlannerPage() {
                     Current %
                   </th>
                   <th className="px-4 py-2.5 font-medium text-right">
-                    Simulated Bunks
+                    Bunks (Week)
+                  </th>
+                  <th className="px-4 py-2.5 font-medium text-right">
+                    Weekly Loss
+                  </th>
+                  <th className="px-4 py-2.5 font-medium text-right">
+                    Monthly Pace (×4)
                   </th>
                   <th className="px-4 py-2.5 font-medium text-right">
                     End-of-Week %
@@ -473,6 +672,12 @@ export function BunkPlannerPage() {
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums">
                       {row.weeklyBunked}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                      -{row.weeklyLossPct.toFixed(2)}%
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                      {row.monthlyBunked} bunks (-{row.monthlyLossPct.toFixed(2)}%)
                     </td>
                     <td
                       className={`px-4 py-2.5 text-right font-mono font-semibold tabular-nums ${

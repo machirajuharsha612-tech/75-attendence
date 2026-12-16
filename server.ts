@@ -52,8 +52,9 @@ async function startServer() {
   app.post('/api/parse-timetable', async (req: Request, res: Response) => {
     try {
       if (!process.env.GEMINI_API_KEY) {
+        console.error('GEMINI_API_KEY is not configured in server environment.');
         return res.status(500).json({
-          error: 'GEMINI_API_KEY is not configured in server environment.',
+          error: 'Timetable scanning service is temporarily unavailable.',
         });
       }
 
@@ -126,7 +127,7 @@ async function startServer() {
       const rawOutput = interaction.output_text?.trim();
       if (!rawOutput) {
         return res.status(502).json({
-          error: 'AI returned an empty timetable response. Please try a clearer image.',
+          error: 'Could not extract slots from this image. Please try a clearer screenshot.',
         });
       }
 
@@ -141,21 +142,22 @@ async function startServer() {
         parsed = JSON.parse(cleanedJson) as { slots?: unknown[] };
       } catch {
         return res.status(502).json({
-          error: 'AI response could not be parsed as JSON. Please try a clearer screenshot.',
+          error: 'Could not read the timetable format cleanly. Please try a cropped screenshot.',
         });
       }
 
       if (!Array.isArray(parsed.slots)) {
         return res.status(502).json({
-          error: 'Unexpected JSON format returned by timetable parser.',
+          error: 'No structured timetable slots were returned. Please try another screenshot.',
         });
       }
 
       return res.json({ slots: parsed.slots });
     } catch (error) {
       console.error('Timetable parse error:', error);
-      const message = error instanceof Error ? error.message : 'Failed to parse timetable image.';
-      return res.status(500).json({ error: message });
+      return res.status(500).json({
+        error: 'Failed to analyze the timetable image. Please try a clearer screenshot.',
+      });
     }
   });
 
@@ -164,7 +166,8 @@ async function startServer() {
       return res.status(413).json({ error: 'Image is too large. Please upload a smaller or cropped screenshot.' });
     }
     if (err instanceof Error) {
-      return res.status(400).json({ error: err.message });
+      console.error('Request middleware error:', err);
+      return res.status(400).json({ error: 'Invalid request payload.' });
     }
     return next(err);
   });

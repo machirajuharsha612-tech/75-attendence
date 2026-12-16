@@ -155,6 +155,19 @@ export function buildSmartBunkPlan(
     list.sort((a, b) => a.startMinutes - b.startMinutes);
   }
 
+  // Count weekly scheduled slots per subject (needed for freshly imported 0/0 subjects)
+  const weeklySlotCountBySubject = new Map<string, number>();
+  for (const slot of timetable) {
+    if (slot.type === 'Leisure') continue;
+    const sub = matchSlotToSubject(slot, subjects);
+    if (sub) {
+      weeklySlotCountBySubject.set(
+        sub.id,
+        (weeklySlotCountBySubject.get(sub.id) || 0) + 1
+      );
+    }
+  }
+
   const candidates: BunkRecommendation[] = [];
 
   for (const day of DAYS_OF_WEEK) {
@@ -169,12 +182,23 @@ export function buildSmartBunkPlan(
       if (blockedMap.has(subject.id)) continue;
       if (subject.priority === 'must_attend') continue;
 
+      const weeklyCount = weeklySlotCountBySubject.get(subject.id) || 0;
       const stats = calculateAttendanceStats(
         subject.attended,
         subject.total,
         targetPercent
       );
-      if (stats.canBunk <= 0) continue;
+
+      let availableBunkMargin = stats.canBunk;
+      if (subject.total === 0 && weeklyCount > 0) {
+        // Fresh semester: max bunks k such that (weeklyCount - k) / weeklyCount >= targetPercent / 100
+        availableBunkMargin = Math.max(
+          0,
+          Math.floor(weeklyCount * (1 - targetPercent / 100))
+        );
+      }
+
+      if (availableBunkMargin <= 0) continue;
 
       const prevSlot = i > 0 ? daySlots[i - 1] : null;
       const nextSlot = i < daySlots.length - 1 ? daySlots[i + 1] : null;
@@ -214,7 +238,7 @@ export function buildSmartBunkPlan(
         benefitTag = 'Early campus exit';
       }
 
-      score += Math.min(20, stats.canBunk * 4);
+      score += Math.min(20, availableBunkMargin * 4);
 
       candidates.push({
         slot,
@@ -227,12 +251,19 @@ export function buildSmartBunkPlan(
     }
   }
 
-  // Sort candidates highest score first, then greedily allocate respecting each subject's canBunk limit
+  // Sort candidates highest score first, then greedily allocate respecting each subject's safe bunk limit
   candidates.sort((a, b) => b.score - a.score);
 
-  const simulatedTotals = new Map<string, { attended: number; total: number }>();
+  const simulatedTotals = new Map<
+    string,
+    { attended: number; total: number; bunksAllocated: number }
+  >();
   for (const s of subjects) {
-    simulatedTotals.set(s.id, { attended: s.attended, total: s.total });
+    simulatedTotals.set(s.id, {
+      attended: s.attended,
+      total: s.total,
+      bunksAllocated: 0,
+    });
   }
 
   const recommendations: BunkRecommendation[] = [];
@@ -241,14 +272,32 @@ export function buildSmartBunkPlan(
     const sim = simulatedTotals.get(candidate.subject.id);
     if (!sim) continue;
 
-    const nextTotal = sim.total + 1;
-    const nextPct = (sim.attended / nextTotal) * 100;
-    if (nextPct >= targetPercent) {
-      sim.total = nextTotal;
-      recommendations.push({
-        ...candidate,
-        projectedPercentage: nextPct,
-      });
+    if (candidate.subject.total === 0) {
+      const weeklyCount =
+        weeklySlotCountBySubject.get(candidate.subject.id) || 0;
+      const nextBunks = sim.bunksAllocated + 1;
+      const attendedThisWeek = weeklyCount - nextBunks;
+      if (weeklyCount > 0 && attendedThisWeek >= 1) {
+        const weekPct = (attendedThisWeek / weeklyCount) * 100;
+        if (weekPct >= targetPercent) {
+          sim.bunksAllocated = nextBunks;
+          recommendations.push({
+            ...candidate,
+            projectedPercentage: weekPct,
+          });
+        }
+      }
+    } else {
+      const nextTotal = sim.total + 1;
+      const nextPct = (sim.attended / nextTotal) * 100;
+      if (nextPct >= targetPercent) {
+        sim.total = nextTotal;
+        sim.bunksAllocated += 1;
+        recommendations.push({
+          ...candidate,
+          projectedPercentage: nextPct,
+        });
+      }
     }
   }
 

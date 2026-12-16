@@ -37,6 +37,24 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function formatAuthError(error: unknown): string {
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? String((error as { code?: string }).code)
+      : '';
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Sign-in was cancelled. Please try again when ready.';
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Pop-up was blocked by your browser. Please allow pop-ups and try again.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network error while signing in. Please check your connection.';
+  }
+  return 'Unable to sign in with Google right now. Please try again.';
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -79,11 +97,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await setDoc(userDocRef, {
             uid: firebaseUser.uid,
             displayName: firebaseUser.displayName || 'Student',
-            email: firebaseUser.email || 'student@college.edu',
+            email: firebaseUser.email || '',
             photoURL: firebaseUser.photoURL || '',
             targetAttendance: 75,
-            collegeName: 'Indian Institute of Technology',
-            semester: 'Semester 5 · B.Tech CSE',
+            collegeName: '',
+            semester: '',
             demoSeeded: false,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -122,15 +140,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
-      const msg =
-        error instanceof Error ? error.message : 'Google Sign-In failed.';
-      setAuthError(msg);
+      setAuthError(formatAuthError(error));
     } finally {
       setSigningIn(false);
     }
   };
 
   const signOut = async () => {
+    setProfile(null);
     await firebaseSignOut(auth);
   };
 
@@ -139,7 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const clamped = Math.min(95, Math.max(65, Math.round(target)));
     const path = `users/${user.uid}`;
     try {
-      await updateDoc(doc(db, 'users', user.uid), {
+      await updateDoc(doc(db, path), {
         targetAttendance: clamped,
         updatedAt: serverTimestamp(),
       });

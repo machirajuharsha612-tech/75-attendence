@@ -181,7 +181,7 @@ export function NotesPage() {
           </div>
           <button
             onClick={handleNewNote}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             New Note
@@ -196,7 +196,7 @@ export function NotesPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search notes by title, content, or tag (e.g., Unit 1, Mid-Sem)..."
-              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
 
@@ -236,7 +236,7 @@ export function NotesPage() {
                   onClick={() => loadNoteIntoEditor(note)}
                   className={`w-full text-left p-4 transition-colors space-y-1.5 ${
                     isSelected
-                      ? 'bg-blue-50/70 dark:bg-blue-950/40'
+                      ? 'bg-indigo-50/70 dark:bg-indigo-950/40'
                       : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
                   }`}
                 >
@@ -249,7 +249,7 @@ export function NotesPage() {
                     </span>
                   </div>
                   {note.tags.length > 0 && (
-                    <p className="text-[11px] text-blue-600 dark:text-blue-400 truncate">
+                    <p className="text-[11px] text-indigo-600 dark:text-indigo-400 truncate">
                       {note.tags.join(' · ')}
                     </p>
                   )}
@@ -311,7 +311,7 @@ export function NotesPage() {
               <button
                 type="submit"
                 disabled={saving || !draftTitle.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-lg transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 disabled:opacity-50 rounded-lg transition-colors"
               >
                 <Save className="w-3.5 h-3.5" />
                 {saving ? 'Saving...' : 'Save Note'}
@@ -330,7 +330,7 @@ export function NotesPage() {
                 value={draftTitle}
                 onChange={(e) => setDraftTitle(e.target.value)}
                 placeholder="e.g., Unit 2 — CPU Scheduling Algorithms"
-                className="w-full px-3 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 text-sm font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
 
@@ -380,7 +380,7 @@ export function NotesPage() {
                 value={draftContent}
                 onChange={(e) => setDraftContent(e.target.value)}
                 placeholder="Write lecture notes, key derivations, or Markdown snippets..."
-                className="w-full p-3 text-sm font-mono leading-relaxed rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full p-3 text-sm font-mono leading-relaxed rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           )}

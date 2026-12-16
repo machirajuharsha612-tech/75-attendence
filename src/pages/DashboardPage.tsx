@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
   Ban,
+  CalendarDays,
   CheckCircle2,
-  Database,
   Minus,
   Plus,
   ShieldCheck,
@@ -35,7 +36,6 @@ import {
   getTodayDayOfWeek,
   matchSlotToSubject,
 } from '../utils/attendanceMath';
-import { loadDemoSemesterData } from '../utils/demoData';
 
 export function DashboardPage() {
   const { user, profile, updateTargetAttendance } = useAuth();
@@ -45,8 +45,6 @@ export function DashboardPage() {
   const [sliderTarget, setSliderTarget] = useState<number | null>(null);
   const effectiveTarget = sliderTarget ?? savedTarget;
 
-  const [seedingDemo, setSeedingDemo] = useState(false);
-  const [demoNotice, setDemoNotice] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<DayOfWeek>(getTodayDayOfWeek());
   const [busySlotId, setBusySlotId] = useState<string | null>(null);
 
@@ -70,22 +68,6 @@ export function DashboardPage() {
       await updateTargetAttendance(sliderTarget);
     }
     setSliderTarget(null);
-  };
-
-  const handleLoadDemo = async () => {
-    if (!user) return;
-    setSeedingDemo(true);
-    setDemoNotice(null);
-    try {
-      await loadDemoSemesterData(user.uid);
-      setDemoNotice('Demo B.Tech CSE Semester 5 data loaded.');
-    } catch (err) {
-      setDemoNotice(
-        err instanceof Error ? err.message : 'Failed to load demo data.'
-      );
-    } finally {
-      setSeedingDemo(false);
-    }
   };
 
   const handleAddSubject = async (e: React.FormEvent) => {
@@ -327,29 +309,22 @@ export function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <button
-              onClick={handleLoadDemo}
-              disabled={seedingDemo}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
+            <Link
+              to="/timetable"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg transition-colors whitespace-nowrap"
             >
-              <Database className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              {seedingDemo ? 'Loading Demo...' : 'Load Demo Semester Data'}
-            </button>
+              <CalendarDays className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              Manage Timetable
+            </Link>
             <button
               onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 rounded-lg transition-colors whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               Add Subject
             </button>
           </div>
         </div>
-
-        {demoNotice && (
-          <div className="mt-4 px-3.5 py-2.5 text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 rounded-lg">
-            {demoNotice}
-          </div>
-        )}
 
         {/* Target Attendance Slider */}
         <div className="mt-6 pt-6 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -378,9 +353,9 @@ export function DashboardPage() {
               onMouseUp={handleSliderCommit}
               onTouchEnd={handleSliderCommit}
               onKeyUp={handleSliderCommit}
-              className="flex-1 accent-blue-600 cursor-pointer"
+              className="flex-1 accent-indigo-600 dark:accent-indigo-500 cursor-pointer"
             />
-            <span className="w-16 text-right font-mono text-lg font-bold tabular-nums text-blue-600 dark:text-blue-400">
+            <span className="w-16 text-right font-mono text-lg font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
               {effectiveTarget}%
             </span>
           </div>
@@ -417,7 +392,7 @@ export function DashboardPage() {
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Safe Bunks Available
           </p>
-          <p className="mt-2 text-2xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
+          <p className="mt-2 text-2xl font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
             {summary.totalBunkBuffer}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -446,7 +421,7 @@ export function DashboardPage() {
               Quick-Mark Today’s Classes
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Tap Attended, Bunked, or Cancelled to update Firestore counts
+              Tap Attended, Bunked, or Cancelled to update attendance counts
               instantly.
             </p>
           </div>
@@ -474,8 +449,8 @@ export function DashboardPage() {
               No scheduled classes found for {selectedDay}.
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Scan or add your timetable on the AI Timetable page, or click Load
-              Demo Semester Data above.
+              Scan or add your weekly schedule on the AI Timetable page to
+              quick-mark classes here.
             </p>
           </div>
         ) : (
@@ -620,24 +595,24 @@ export function DashboardPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center space-y-3">
             <h3 className="text-base font-semibold">No subjects added yet</h3>
             <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              Add your semester subjects manually or click Load Demo Semester
-              Data to preview the Smart Bunk Calculator, Weekly Timetable, and
-              Optimizer immediately.
+              Add your semester courses manually or scan a timetable screenshot
+              to start tracking bunk limits and recovery plans.
             </p>
-            <div className="pt-2 flex items-center justify-center gap-3">
-              <button
-                onClick={handleLoadDemo}
-                disabled={seedingDemo}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
-              >
-                Load Demo Semester Data
-              </button>
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => setShowAddModal(true)}
-                className="px-4 py-2 text-sm font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 rounded-lg transition-colors"
               >
+                <Plus className="w-4 h-4" />
                 Add Subject
               </button>
+              <Link
+                to="/timetable"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              >
+                <CalendarDays className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                Scan Timetable
+              </Link>
             </div>
           </div>
         ) : (
@@ -821,7 +796,7 @@ export function DashboardPage() {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g., Operating Systems"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
 
@@ -835,7 +810,7 @@ export function DashboardPage() {
                     value={newCode}
                     onChange={(e) => setNewCode(e.target.value)}
                     placeholder="e.g., CS302"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
@@ -847,7 +822,7 @@ export function DashboardPage() {
                     value={newFaculty}
                     onChange={(e) => setNewFaculty(e.target.value)}
                     placeholder="e.g., Dr. Iyer"
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>
@@ -863,7 +838,7 @@ export function DashboardPage() {
                     max={500}
                     value={newAttended}
                     onChange={(e) => setNewAttended(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
                 <div>
@@ -876,7 +851,7 @@ export function DashboardPage() {
                     max={500}
                     value={newTotal}
                     onChange={(e) => setNewTotal(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
               </div>
@@ -890,7 +865,7 @@ export function DashboardPage() {
                   onChange={(e) =>
                     setNewPriority(e.target.value as SubjectPriority)
                   }
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 >
                   <option value="must_attend">
                     Must Attend (Strict professor / critical)
@@ -913,7 +888,7 @@ export function DashboardPage() {
                 <button
                   type="submit"
                   disabled={savingSubject}
-                  className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg"
+                  className="px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 disabled:opacity-60 rounded-lg"
                 >
                   {savingSubject ? 'Saving...' : 'Save Subject'}
                 </button>

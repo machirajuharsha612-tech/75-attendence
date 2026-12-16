@@ -8,6 +8,7 @@ import {
   FolderArchive,
   GraduationCap,
   LayoutDashboard,
+  Lock,
   LogIn,
   LogOut,
   Menu,
@@ -49,7 +50,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
         <div className="flex flex-col items-center gap-3">
-          <GraduationCap className="w-8 h-8 text-blue-600 dark:text-blue-400 animate-pulse" />
+          <GraduationCap className="w-8 h-8 text-indigo-600 dark:text-indigo-400 animate-pulse" />
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Loading AttendEase AI...
           </p>
@@ -61,9 +62,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   if (!user) {
     return (
       <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-        <header className="flex items-center justify-between gap-8 px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+        <header className="flex items-center justify-between gap-8 px-6 lg:px-10 py-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
-            <GraduationCap className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+            <div className="w-8 h-8 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center">
+              <GraduationCap className="w-4 h-4" />
+            </div>
             <span className="text-lg font-bold tracking-tight font-display">
               AttendEase AI
             </span>
@@ -83,7 +86,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <button
               onClick={signInWithGoogle}
               disabled={signingIn}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <LogIn className="w-4 h-4" />
               {signingIn ? 'Signing in...' : 'Sign in with Google'}
@@ -91,20 +94,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+        <main className="flex-1 flex items-center justify-center p-6 lg:p-10">
+          <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 flex flex-col justify-between space-y-6">
               <div className="space-y-4">
-                <p className="text-xs font-medium text-blue-600 dark:text-blue-400 tracking-wide">
+                <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 tracking-wide">
                   Academic Attendance Workspace
                 </p>
                 <h1 className="text-3xl font-bold tracking-tight font-display text-balance">
-                  Never fall below 75% attendance again.
+                  Stay ahead of semester attendance thresholds.
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  Track subject-wise bunks, scan college timetable screenshots
-                  with AI, optimize weekly free periods, and organize your exam
-                  notes and PYQs in one synced workspace.
+                  Track subject-wise margins, extract weekly schedules from
+                  timetable screenshots, simulate monthly bunk impact, and keep
+                  notes, exam deadlines, and PYQs organized in one private
+                  workspace.
                 </p>
               </div>
 
@@ -117,47 +121,47 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <button
                   onClick={signInWithGoogle}
                   disabled={signingIn}
-                  className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2.5 px-5 py-3 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 disabled:opacity-60 rounded-lg transition-colors"
                 >
                   <LogIn className="w-4 h-4" />
                   {signingIn
                     ? 'Connecting Google Account...'
                     : 'Continue with Google Sign-In'}
                 </button>
-                <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-                  Real-time Firestore sync · Load demo semester data in 1 click
-                  after sign-in
+                <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5" />
+                  Private per-account workspace · No public student data
                 </p>
               </div>
             </div>
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 flex flex-col justify-between space-y-5">
               <h2 className="text-base font-semibold font-display">
-                Everything built for Indian college semesters
+                Core Workspace Capabilities
               </h2>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                <div className="py-3 flex items-baseline justify-between gap-4">
+                <div className="py-3.5 flex items-baseline justify-between gap-4">
                   <span className="font-medium">Smart Bunk Calculator</span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                     65% – 95% Target
                   </span>
                 </div>
-                <div className="py-3 flex items-baseline justify-between gap-4">
+                <div className="py-3.5 flex items-baseline justify-between gap-4">
                   <span className="font-medium">AI Timetable Scanner</span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                     Mon–Sat Matrix
                   </span>
                 </div>
-                <div className="py-3 flex items-baseline justify-between gap-4">
-                  <span className="font-medium">Weekly Bunk Optimizer</span>
+                <div className="py-3.5 flex items-baseline justify-between gap-4">
+                  <span className="font-medium">Monthly Bunk Optimizer</span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    What-If Simulator
+                    0.75% Loss Tracker
                   </span>
                 </div>
-                <div className="py-3 flex items-baseline justify-between gap-4">
+                <div className="py-3.5 flex items-baseline justify-between gap-4">
                   <span className="font-medium">Notes, Deadlines & Vault</span>
                   <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                    PDF & Markdown
+                    PDFs & Markdown
                   </span>
                 </div>
               </div>
@@ -172,7 +176,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
       <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800 shrink-0">
         <div className="flex items-center gap-2.5 whitespace-nowrap">
-          <GraduationCap className="w-6 h-6 text-blue-600 dark:text-blue-400 shrink-0" />
+          <div className="w-7 h-7 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <GraduationCap className="w-4 h-4" />
+          </div>
           <span className="text-base font-bold tracking-tight font-display">
             AttendEase AI
           </span>
@@ -198,7 +204,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                    ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-semibold'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
                 }`
               }
@@ -229,7 +235,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </span>
         </button>
 
-        <div className="flex items-center gap-3 px-2 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
+        <div className="flex items-center gap-3 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800">
           {user.photoURL ? (
             <img
               src={user.photoURL}
@@ -238,7 +244,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               className="w-8 h-8 rounded-full object-cover shrink-0"
             />
           ) : (
-            <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 flex items-center justify-center text-xs font-semibold shrink-0">
+            <div className="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-200 flex items-center justify-center text-xs font-semibold shrink-0">
               {(user.displayName || 'S').charAt(0).toUpperCase()}
             </div>
           )}
@@ -285,7 +291,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-30">
+        <header className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-sm sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setMobileMenuOpen(true)}
@@ -312,7 +318,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-4 shrink-0">
             <div className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
-              Semester Target: <strong className="text-slate-900 dark:text-slate-100">{targetAttendance}%</strong>
+              Target Threshold:{' '}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {targetAttendance}%
+              </strong>
             </div>
           </div>
         </header>

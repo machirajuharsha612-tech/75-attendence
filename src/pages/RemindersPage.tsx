@@ -64,7 +64,7 @@ function getCountdownInfo(dueDateStr: string, status: ReminderStatus) {
     tone:
       diffDays <= 2
         ? 'text-amber-600 dark:text-amber-400'
-        : 'text-blue-600 dark:text-blue-400',
+        : 'text-indigo-600 dark:text-indigo-400',
   };
 }
 
@@ -204,7 +204,7 @@ export function RemindersPage() {
             setSubjectId(subjects[0]?.id || 'general');
             setShowModal(true);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 rounded-lg transition-colors whitespace-nowrap shrink-0"
         >
           <Plus className="w-4 h-4" />
           Add Reminder
@@ -268,7 +268,7 @@ export function RemindersPage() {
                     aria-label={
                       isCompleted ? 'Mark as pending' : 'Mark as completed'
                     }
-                    className="mt-0.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 shrink-0"
+                    className="mt-0.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 shrink-0"
                   >
                     {isCompleted ? (
                       <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -479,7 +479,7 @@ export function RemindersPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg"
+                  className="px-4 py-2 text-sm font-medium text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 disabled:opacity-60 rounded-lg"
                 >
                   {saving ? 'Saving...' : 'Create Reminder'}
                 </button>

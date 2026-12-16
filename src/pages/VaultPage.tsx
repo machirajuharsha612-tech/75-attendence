@@ -124,11 +124,9 @@ export function VaultPage() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Firebase Storage upload failed.';
+    } catch {
       setUploadError(
-        `${msg} — Make sure Firebase Storage is enabled in your Firebase Console, or add a PDF/Drive link directly below.`
+        'Cloud file upload is currently unavailable for this workspace. You can save a PDF or Drive link directly below.'
       );
       setShowLinkForm(true);
     } finally {
@@ -253,7 +251,7 @@ export function VaultPage() {
           </div>
         </div>
 
-        <label className="block border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-slate-950/40">
+        <label className="block border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-slate-950/40">
           <input
             type="file"
             accept="application/pdf,.pdf,image/*"
@@ -266,13 +264,13 @@ export function VaultPage() {
           />
           <div className="flex flex-col items-center gap-2">
             {uploadProgress !== null ? (
-              <Loader2 className="w-7 h-7 text-blue-600 dark:text-blue-400 animate-spin" />
+              <Loader2 className="w-7 h-7 text-indigo-600 dark:text-indigo-400 animate-spin" />
             ) : (
-              <UploadCloud className="w-7 h-7 text-blue-600 dark:text-blue-400" />
+              <UploadCloud className="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
             )}
             <p className="text-sm font-semibold">
               {uploadProgress !== null
-                ? `Uploading file to Firebase Storage (${uploadProgress}%)...`
+                ? `Uploading document (${uploadProgress}%)...`
                 : 'Upload Syllabus, PYQ, Study PDF, or Image (Max 50 MB)'}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -322,7 +320,7 @@ export function VaultPage() {
             <button
               type="submit"
               disabled={savingLink}
-              className="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 rounded-lg"
+              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 disabled:opacity-60 rounded-lg"
             >
               {savingLink ? 'Saving...' : 'Save to Vault'}
             </button>
@@ -337,7 +335,7 @@ export function VaultPage() {
             onClick={() => setSelectedFolder('ALL')}
             className={`w-full flex items-center justify-between px-4 py-3 text-sm transition-colors ${
               selectedFolder === 'ALL'
-                ? 'bg-blue-50/70 dark:bg-blue-950/40 font-semibold text-blue-700 dark:text-blue-300'
+                ? 'bg-indigo-50/70 dark:bg-indigo-950/40 font-semibold text-indigo-700 dark:text-indigo-300'
                 : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
             }`}
           >
@@ -356,7 +354,7 @@ export function VaultPage() {
               onClick={() => setSelectedFolder(sub.id)}
               className={`w-full flex items-center justify-between px-4 py-3 text-sm transition-colors ${
                 selectedFolder === sub.id
-                  ? 'bg-blue-50/70 dark:bg-blue-950/40 font-semibold text-blue-700 dark:text-blue-300'
+                  ? 'bg-indigo-50/70 dark:bg-indigo-950/40 font-semibold text-indigo-700 dark:text-indigo-300'
                   : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
               }`}
             >
@@ -397,7 +395,7 @@ export function VaultPage() {
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0" />
+                    <FileText className="w-5 h-5 text-indigo-600 dark:text-indigo-400 mt-0.5 shrink-0" />
                     <div className="min-w-0 space-y-0.5">
                       <p className="text-sm font-semibold truncate">
                         {file.fileName}
