@@ -256,9 +256,13 @@ export function VaultPage() {
         <label className="block border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-slate-950/40">
           <input
             type="file"
-            accept="application/pdf,.pdf"
+            accept="application/pdf,.pdf,image/*"
             className="hidden"
-            onChange={(e) => handleFileUpload(e.target.files?.[0])}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              void handleFileUpload(file);
+            }}
           />
           <div className="flex flex-col items-center gap-2">
             {uploadProgress !== null ? (
@@ -268,8 +272,8 @@ export function VaultPage() {
             )}
             <p className="text-sm font-semibold">
               {uploadProgress !== null
-                ? `Uploading PDF to Firebase Storage (${uploadProgress}%)...`
-                : 'Upload Syllabus, PYQ, or Study PDF (Max 50 MB)'}
+                ? `Uploading file to Firebase Storage (${uploadProgress}%)...`
+                : 'Upload Syllabus, PYQ, Study PDF, or Image (Max 50 MB)'}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Files are stored privately per user and organized by subject

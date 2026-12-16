@@ -17,18 +17,19 @@ const VALID_TYPES: Set<string> = new Set(['Lecture', 'Lab', 'Leisure']);
 export async function parseTimetableWithGemini(
   file: File
 ): Promise<ParsedTimetableSlot[]> {
-  const base64 = await fileToBase64(file);
+  const { dataUrl, mimeType } = await normalizeImageForUpload(file);
 
   const response = await fetch('/api/parse-timetable', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      imageBase64: base64,
-      mimeType: file.type || 'image/png',
+      imageBase64: dataUrl,
+      mimeType,
     }),
   });
 
-  const payload = (await response.json()) as {
+  const rawText = await response.text();
+  let payload: {
     slots?: Array<{
       day?: string;
       timeSlot?: string;
@@ -39,7 +40,17 @@ export async function parseTimetableWithGemini(
       room?: string;
     }>;
     error?: string;
-  };
+  } = {};
+
+  try {
+    payload = JSON.parse(rawText);
+  } catch {
+    throw new Error(
+      response.ok
+        ? 'Received an invalid response from the timetable parser.'
+        : `Upload failed (HTTP ${response.status}). Please try a smaller or clearer image.`
+    );
+  }
 
   if (!response.ok) {
     throw new Error(payload.error || 'Failed to parse timetable image.');
@@ -76,6 +87,59 @@ export async function parseTimetableWithGemini(
         room: String(item.room || '').trim().slice(0, 40),
       };
     });
+}
+
+async function normalizeImageForUpload(
+  file: File
+): Promise<{ dataUrl: string; mimeType: string }> {
+  try {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await loadImage(objectUrl);
+      const maxDim = 1800;
+      let width = img.naturalWidth || img.width;
+      let height = img.naturalHeight || img.height;
+
+      if (width > maxDim || height > maxDim) {
+        const scale = Math.min(maxDim / width, maxDim / height);
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        const outMime = 'image/jpeg';
+        const dataUrl = canvas.toDataURL(outMime, 0.9);
+        return { dataUrl, mimeType: outMime };
+      }
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    // Fallback to raw FileReader below if canvas decoding fails
+  }
+
+  const dataUrl = await fileToBase64(file);
+  const rawType = file.type === 'image/jpg' ? 'image/jpeg' : file.type;
+  return {
+    dataUrl,
+    mimeType: rawType || 'image/png',
+  };
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Image failed to decode.'));
+    img.src = src;
+  });
 }
 
 function fileToBase64(file: File): Promise<string> {

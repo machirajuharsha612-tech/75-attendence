@@ -29,9 +29,21 @@ const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/gif',
 ]);
 
+function detectMimeFromBase64(base64: string, providedMime?: unknown): 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' {
+  if (base64.startsWith('iVBORw0KGgo')) return 'image/png';
+  if (base64.startsWith('/9j/')) return 'image/jpeg';
+  if (base64.startsWith('UklGR')) return 'image/webp';
+  if (base64.startsWith('R0lGOD')) return 'image/gif';
+  if (providedMime === 'image/jpg') return 'image/jpeg';
+  if (typeof providedMime === 'string' && ALLOWED_IMAGE_MIME_TYPES.has(providedMime)) {
+    return providedMime as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+  }
+  return 'image/jpeg';
+}
+
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '15mb' }));
+  app.use(express.json({ limit: '25mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ ok: true });
@@ -54,13 +66,11 @@ async function startServer() {
         return res.status(400).json({ error: 'Valid base64 image data is required.' });
       }
 
-      const resolvedMime = typeof mimeType === 'string' && ALLOWED_IMAGE_MIME_TYPES.has(mimeType)
-        ? mimeType
-        : 'image/png';
-
       const cleanBase64 = imageBase64.includes(',')
-        ? imageBase64.split(',')[1]
-        : imageBase64;
+        ? imageBase64.split(',')[1].trim()
+        : imageBase64.trim();
+
+      const resolvedMime = detectMimeFromBase64(cleanBase64, mimeType);
 
       const ai = getAiClient();
       const interaction = await ai.interactions.create({
@@ -71,7 +81,7 @@ async function startServer() {
         input: [
           {
             type: 'image',
-            mime_type: resolvedMime as 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif',
+            mime_type: resolvedMime,
             data: cleanBase64,
           },
           {
@@ -120,7 +130,21 @@ async function startServer() {
         });
       }
 
-      const parsed = JSON.parse(rawOutput) as { slots?: unknown[] };
+      const cleanedJson = rawOutput
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+
+      let parsed: { slots?: unknown[] };
+      try {
+        parsed = JSON.parse(cleanedJson) as { slots?: unknown[] };
+      } catch {
+        return res.status(502).json({
+          error: 'AI response could not be parsed as JSON. Please try a clearer screenshot.',
+        });
+      }
+
       if (!Array.isArray(parsed.slots)) {
         return res.status(502).json({
           error: 'Unexpected JSON format returned by timetable parser.',
@@ -133,6 +157,16 @@ async function startServer() {
       const message = error instanceof Error ? error.message : 'Failed to parse timetable image.';
       return res.status(500).json({ error: message });
     }
+  });
+
+  app.use((err: unknown, _req: Request, res: Response, next: express.NextFunction) => {
+    if (err && typeof err === 'object' && 'type' in err && (err as { type?: string }).type === 'entity.too.large') {
+      return res.status(413).json({ error: 'Image is too large. Please upload a smaller or cropped screenshot.' });
+    }
+    if (err instanceof Error) {
+      return res.status(400).json({ error: err.message });
+    }
+    return next(err);
   });
 
   if (useDevVite) {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarPlus,
   Coffee,
@@ -40,6 +40,8 @@ export function TimetablePage() {
   );
   const [importing, setImporting] = useState(false);
   const [replaceExisting, setReplaceExisting] = useState(true);
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Add / Edit Slot Modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -54,9 +56,17 @@ export function TimetablePage() {
 
   const handleFileSelected = async (file: File | undefined) => {
     if (!file) return;
+    if (file.type && !file.type.startsWith('image/')) {
+      setScanError('Please select an image file (PNG, JPG, WebP, etc.).');
+      return;
+    }
+
     setScanError(null);
     setParsedSlots(null);
 
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+    }
     const objectUrl = URL.createObjectURL(file);
     setPreviewUrl(objectUrl);
     setScanning(true);
@@ -78,6 +88,28 @@ export function TimetablePage() {
       setScanning(false);
     }
   };
+
+  const latestFileHandlerRef = useRef(handleFileSelected);
+  latestFileHandlerRef.current = handleFileSelected;
+
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i += 1) {
+        if (items[i].type.startsWith('image/')) {
+          const pastedFile = items[i].getAsFile();
+          if (pastedFile) {
+            event.preventDefault();
+            void latestFileHandlerRef.current(pastedFile);
+            break;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
 
   const handleImportParsedSlots = async () => {
     if (!user || !parsedSlots || parsedSlots.length === 0) return;
@@ -295,12 +327,48 @@ export function TimetablePage() {
           </button>
         </div>
 
-        <label className="block border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70 dark:bg-slate-950/40">
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragActive(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+            const droppedFile = e.dataTransfer.files?.[0];
+            if (droppedFile) {
+              void handleFileSelected(droppedFile);
+            }
+          }}
+          onClick={() => fileInputRef.current?.click()}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          className={`block border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${
+            dragActive
+              ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/30'
+              : 'border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/70 dark:bg-slate-950/40'
+          }`}
+        >
           <input
+            ref={fileInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept="image/*"
             className="hidden"
-            onChange={(e) => handleFileSelected(e.target.files?.[0])}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              void handleFileSelected(file);
+            }}
           />
           <div className="flex flex-col items-center gap-2.5">
             {scanning ? (
@@ -308,19 +376,24 @@ export function TimetablePage() {
             ) : (
               <ImageUp className="w-8 h-8 text-blue-600 dark:text-blue-400" />
             )}
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <p className="text-sm font-semibold">
                 {scanning
                   ? 'Scanning timetable with Gemini 3.5 Flash Lite...'
-                  : 'Upload college timetable screenshot (PNG, JPG, WebP)'}
+                  : 'Click to upload, drag & drop, or paste (Ctrl+V) a timetable picture'}
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Supports ERP portals (VTOP, SLcM, Academia), Excel sheets, and
-                handwritten grids
+                Supports PNG, JPG, WebP, HEIC screenshots from ERP portals (VTOP, SLcM, Academia)
               </p>
             </div>
+            {!scanning && (
+              <span className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 rounded-lg">
+                <Upload className="w-3.5 h-3.5" />
+                Choose Image File
+              </span>
+            )}
           </div>
-        </label>
+        </div>
 
         {scanError && (
           <div className="p-3.5 text-xs font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-lg">
