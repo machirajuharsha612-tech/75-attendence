@@ -1,0 +1,327 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Security Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) ||
+        existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'targetAttendance', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'targetAttendance', 'collegeName', 'semester', 'demoSeeded', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.targetAttendance is number && data.targetAttendance >= 65 && data.targetAttendance <= 95 &&
+        (!('collegeName' in data) || (data.collegeName is string && data.collegeName.size() <= 120)) &&
+        (!('semester' in data) || (data.semester is string && data.semester.size() <= 60)) &&
+        (!('demoSeeded' in data) || data.demoSeeded is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubject(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'code', 'attended', 'total', 'priority', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'name', 'code', 'faculty', 'attended', 'total', 'priority', 'credits', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.code is string && data.code.size() <= 30 &&
+        (!('faculty' in data) || (data.faculty is string && data.faculty.size() <= 80)) &&
+        data.attended is int && data.attended >= 0 && data.attended <= 500 &&
+        data.total is int && data.total >= 0 && data.total <= 500 &&
+        data.attended <= data.total &&
+        data.priority in ['must_attend', 'neutral', 'skip_first'] &&
+        (!('credits' in data) || (data.credits is number && data.credits >= 0 && data.credits <= 10)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'date', 'slotId', 'subjectId', 'subjectName', 'timeSlot', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'date', 'slotId', 'subjectId', 'subjectName', 'timeSlot', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        isValidId(data.slotId) &&
+        isValidId(data.subjectId) &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 120 &&
+        data.timeSlot is string && data.timeSlot.size() >= 1 && data.timeSlot.size() <= 40 &&
+        data.status in ['attended', 'bunked', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTimetableSlot(data, userId) {
+      return data.keys().hasAll(['ownerId', 'day', 'timeSlot', 'startMinutes', 'subjectName', 'type', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'day', 'timeSlot', 'startMinutes', 'subjectName', 'subjectCode', 'subjectId', 'type', 'room', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.day in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] &&
+        data.timeSlot is string && data.timeSlot.size() >= 1 && data.timeSlot.size() <= 40 &&
+        data.startMinutes is int && data.startMinutes >= 0 && data.startMinutes <= 1440 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 120 &&
+        (!('subjectCode' in data) || (data.subjectCode is string && data.subjectCode.size() <= 30)) &&
+        (!('subjectId' in data) || (data.subjectId is string && data.subjectId.size() <= 128)) &&
+        data.type in ['Lecture', 'Lab', 'Leisure'] &&
+        (!('room' in data) || (data.room is string && data.room.size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudyNote(data, userId) {
+      return data.keys().hasAll(['ownerId', 'subjectId', 'subjectName', 'title', 'content', 'tags', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'subjectId', 'subjectName', 'title', 'content', 'tags', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 120 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.content is string && data.content.size() <= 25000 &&
+        data.tags is list && data.tags.size() <= 10 &&
+        (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidReminder(data, userId) {
+      return data.keys().hasAll(['ownerId', 'title', 'subjectId', 'subjectName', 'dueDate', 'priority', 'status', 'type', 'blockBunk', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'title', 'subjectId', 'subjectName', 'dueDate', 'priority', 'status', 'type', 'blockBunk', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 120 &&
+        data.dueDate is string && data.dueDate.size() >= 1 && data.dueDate.size() <= 40 &&
+        data.priority in ['High', 'Medium', 'Low'] &&
+        data.status in ['Pending', 'Completed'] &&
+        data.type in ['Assignment', 'Exam', 'Lab Record', 'Quiz'] &&
+        data.blockBunk is bool &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVaultFile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'subjectId', 'subjectName', 'category', 'fileName', 'fileSize', 'storagePath', 'downloadUrl', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'subjectId', 'subjectName', 'category', 'fileName', 'fileSize', 'storagePath', 'downloadUrl', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.subjectId is string && data.subjectId.size() >= 1 && data.subjectId.size() <= 128 &&
+        data.subjectName is string && data.subjectName.size() >= 1 && data.subjectName.size() <= 120 &&
+        data.category in ['Syllabus', 'PYQ', 'Study Notes', 'Lab Manual'] &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 52428800 &&
+        data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 400 &&
+        data.downloadUrl is string && data.downloadUrl.size() >= 1 && data.downloadUrl.size() <= 2000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // User Profile Collection (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['targetAttendance', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'collegeName', 'semester', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['demoSeeded', 'updatedAt'])
+        );
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Subjects Subcollection
+      match /subjects/{subjectId} {
+        allow get: if isValidId(userId) && isValidId(subjectId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(subjectId) &&
+          isOwner(userId) &&
+          isValidSubject(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(subjectId) &&
+          isOwner(userId) &&
+          isValidSubject(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['attended', 'total', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['priority', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'faculty', 'credits', 'attended', 'total', 'priority', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(subjectId) && isOwner(userId);
+      }
+
+      // Daily Attendance Logs Subcollection
+      match /attendanceLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(logId) &&
+          isOwner(userId) &&
+          isValidAttendanceLog(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(logId) &&
+          isOwner(userId) &&
+          isValidAttendanceLog(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+      }
+
+      // Weekly Timetable Slots Subcollection
+      match /timetable/{slotId} {
+        allow get: if isValidId(userId) && isValidId(slotId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(slotId) &&
+          isOwner(userId) &&
+          isValidTimetableSlot(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(slotId) &&
+          isOwner(userId) &&
+          isValidTimetableSlot(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['type', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['day', 'timeSlot', 'startMinutes', 'subjectName', 'subjectCode', 'subjectId', 'type', 'room', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(slotId) && isOwner(userId);
+      }
+
+      // Subject Notes Subcollection
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(noteId) &&
+          isOwner(userId) &&
+          isValidStudyNote(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(noteId) &&
+          isOwner(userId) &&
+          isValidStudyNote(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'subjectName', 'title', 'content', 'tags', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+
+      // Reminders Subcollection
+      match /reminders/{reminderId} {
+        allow get: if isValidId(userId) && isValidId(reminderId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(reminderId) &&
+          isOwner(userId) &&
+          isValidReminder(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(reminderId) &&
+          isOwner(userId) &&
+          isValidReminder(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subjectId', 'subjectName', 'dueDate', 'priority', 'status', 'type', 'blockBunk', 'notes', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(reminderId) && isOwner(userId);
+      }
+
+      // Exam PDF Vault Subcollection
+      match /vaultFiles/{fileId} {
+        allow get: if isValidId(userId) && isValidId(fileId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(fileId) &&
+          isOwner(userId) &&
+          isValidVaultFile(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isValidId(userId) &&
+          isValidId(fileId) &&
+          isOwner(userId) &&
+          isValidVaultFile(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'subjectId', 'subjectName', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(fileId) && isOwner(userId);
+      }
+    }
+  }
+}

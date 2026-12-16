@@ -1,0 +1,6 @@
+{
+  "name": "AttendEase AI",
+  "description": "Smart student attendance optimizer, AI timetable scanner, and academic workspace tailored for Indian college students.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
